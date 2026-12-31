@@ -7,5 +7,5 @@ export function avatarSrc(value: string | null) {
   if (!value) return null;
   if (/^https:\/\//.test(value) || value.startsWith('blob:')) return value;
   if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(value)) return null;
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${value}`;
+  return `/api/neon/files?bucket=avatars&path=${value}`;
 }

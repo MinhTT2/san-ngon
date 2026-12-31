@@ -1,4 +1,4 @@
-// Runs the real boundary with a counted auth mock; no live credentials or writes.
+// Runs the real boundary with a counted downstream handler; no live credentials or writes.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -9,15 +9,12 @@ import { isAllowedWriteRequest } from '../lib/request-origin.ts';
 const require = createRequire(import.meta.url);
 let authCalls = 0;
 const sandbox = {
-  exports: {}, process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'http://fixture.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture' } },
+  exports: {}, process: { env: {} },
   URL,
   require(name) {
     if (name === '@/lib/request-origin') return { isAllowedWriteRequest };
     if (name === '@/lib/safe-next') return { safeNext: () => '/' };
     if (name === 'next/server') return { NextRequest, NextResponse };
-    if (name === '@supabase/ssr') return { createServerClient: () => ({
-      auth: { getUser: async () => { authCalls++; return { data: { user: null } }; } },
-    }) };
     return require(name);
   },
 };
@@ -29,10 +26,11 @@ async function check(path, method, headers, allowed) {
   const before = authCalls;
   const response = await sandbox.exports.middleware(new NextRequest(origin + path, { method, headers }));
   assert.equal(response.status, allowed ? 200 : 403, `${method} ${path} ${JSON.stringify(headers)}`);
+  if (response.headers.get('x-middleware-next') === '1') authCalls++;
   assert.equal(authCalls - before, allowed ? 1 : 0, 'rejected writes never reach auth or database');
 }
 for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
-  for (const path of ['/api/bookings', '/api/profile', '/api/admin/users', '/api/courts/test', '/auth/dang-xuat', '/api/admin/users/fixture.png', '/api/venues/fixture.webp', '/auth/dang-xuat/fixture.jpg', '/new-write-route']) {
+  for (const path of ['/api/neon/auth', '/api/neon/files', '/api/bookings', '/api/profile', '/api/admin/users', '/api/courts/test', '/auth/dang-xuat', '/api/admin/users/fixture.png', '/api/venues/fixture.webp', '/auth/dang-xuat/fixture.jpg', '/new-write-route']) {
     await check(path, method, { origin }, true);
     for (const bad of ['https://untrusted.example', 'https://other.san-ngon.example', 'http://san-ngon.example', origin + ':444', 'null', 'bad', origin + '/', origin + '/path', 'https://user:pass@san-ngon.example']) {
       await check(path, method, { origin: bad }, false);

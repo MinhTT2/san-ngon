@@ -80,15 +80,6 @@ export function LoginForm({ mode = 'login' }: { mode?: 'login' | 'signup' }) {
     }
   }, [signup]);
 
-  /**
-   * signInWithOAuth KHÔNG gọi mạng: nó dựng URL ở phía client rồi gán thẳng
-   * window.location.href (GoTrueClient._handleProviderSignIn). Provider chưa
-   * bật thì trình duyệt đã rời trang, Supabase trả JSON thô ra màn hình và
-   * nhánh `error` của hàm này không bao giờ chạy.
-   *
-   * Nên phải tự thăm dò URL trước. Thăm dò hỏng vì mạng hay CORS thì cứ
-   * chuyển trang như cũ — không để việc kiểm tra làm hỏng đường đăng nhập.
-   */
   async function google() {
     setBusy('google');
     setError(null);
@@ -102,20 +93,6 @@ export function LoginForm({ mode = 'login' }: { mode?: 'login' | 'signup' }) {
       setError(viError(error?.message ?? 'Không mở được đăng nhập Google.'));
       setBusy(null);
       return;
-    }
-
-    try {
-      // redirect: 'manual' — provider bật thì GoTrue trả 302 sang Google và
-      // trình duyệt đưa về response rỗng kiểu opaqueredirect.
-      const probe = await fetch(data.url, { method: 'GET', redirect: 'manual' });
-      if (probe.type !== 'opaqueredirect' && probe.status >= 400) {
-        const body = await probe.json().catch(() => null);
-        setError(viError(body?.msg ?? body?.error_description ?? 'Đăng nhập Google chưa dùng được.'));
-        setBusy(null);
-        return;
-      }
-    } catch {
-      // Không thăm dò được — đi tiếp bằng đường cũ.
     }
 
     window.location.href = data.url;
@@ -158,9 +135,7 @@ export function LoginForm({ mode = 'login' }: { mode?: 'login' | 'signup' }) {
         if (error) {
           setError(viError(error.message));
         } else if (data.session) {
-          window.location.assign(next);
-        } else if (data.user?.identities?.length === 0) {
-          setError('Email này đã có tài khoản. Hãy đăng nhập.');
+          await finishSignup();
         } else {
           setSent(true);
           setNotice('Đã gửi yêu cầu xác nhận. Kiểm tra email mới nhất để lấy mã.');
@@ -180,11 +155,25 @@ export function LoginForm({ mode = 'login' }: { mode?: 'login' | 'signup' }) {
       if (error) setError(viError(error.message));
       else if (data.session) {
         window.location.assign(next);
+      } else {
+        setSent(true);
+        setNotice('Vui lòng xác nhận địa chỉ email trước khi đăng nhập.');
       }
     } catch {
       setError('Không kết nối được. Kiểm tra mạng rồi thử lại.');
       setBusy(null);
     }
+  }
+
+  async function finishSignup() {
+    if (signup && phone && name.trim().length >= 2) {
+      const saved = await fetch('/api/profile', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: name.trim(), phone: normalizePhone(phone) }),
+      });
+      if (!saved.ok) { window.location.assign('/tai-khoan'); return; }
+    }
+    window.location.assign(next);
   }
 
   async function verify(e: React.FormEvent) {
@@ -198,8 +187,11 @@ export function LoginForm({ mode = 'login' }: { mode?: 'login' | 'signup' }) {
         setError(viError(error.message));
         return;
       }
-      if (data.session) {
-        window.location.assign(next);
+      if (data.session) await finishSignup();
+      else {
+        const login = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (login.data.session) await finishSignup();
+        else window.location.assign('/dang-nhap?next=' + encodeURIComponent(next));
       }
     } catch {
       setError('Không kết nối được. Kiểm tra mạng rồi thử lại.');

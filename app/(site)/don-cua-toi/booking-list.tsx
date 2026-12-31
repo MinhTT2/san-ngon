@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, CalendarDays, Clock3, History, Plus, Search } from 'lucide-react';
 import { CancelBookingButton } from '@/components/cancel-booking-button';
 import { StatusBadge } from '@/components/status-badge';
-import { createClient, subscribeWithSession } from '@/lib/supabase/client';
+import { subscribeRefresh } from '@/lib/supabase/client';
 import { dayLabel, hhmm, vnd, ymd } from '@/lib/format';
 import { HOLD_MINUTES, SPORT_LABELS } from '@/lib/constants';
 import { BookingPolicySummary } from '@/components/booking-policy-summary';
@@ -64,12 +64,9 @@ export function BookingList({ bookings, userId, initialNow, failed = false, summ
   const now = Math.max(clock, initialNow);
 
   useEffect(() => {
-    const supabase = createClient();
     const refresh = () => { setClock(Date.now()); router.refresh(); };
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
-    const channel = supabase.channel(`my-bookings:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: `user_id=eq.${userId}` }, refresh);
-    const unsubscribe = subscribeWithSession(supabase, channel, status => { if (status === 'SUBSCRIBED') refresh(); });
+    const unsubscribe = subscribeRefresh(status => { if (status === 'SUBSCRIBED') refresh(); });
     window.addEventListener('focus', refresh);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', onVisible);

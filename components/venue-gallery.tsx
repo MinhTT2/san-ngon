@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Expand, ImageOff, Images, RotateCcw, X, Zoom
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { playMotion } from '@/lib/motion';
 
-const photoUrl = (path: string) => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/venue-photos/${path}`;
+const photoUrl = (path: string) => `/api/neon/files?bucket=venue-photos&path=${path}`;
 const initialView = { scale: 1, x: 0, y: 0 };
 const viewerButton = 'grid size-11 shrink-0 place-items-center rounded-full border border-white/20 bg-ink text-white hover:bg-white/15 aria-disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 

@@ -12,9 +12,7 @@ export async function POST(req: NextRequest) {
     if (!body.success) throw new Error('INVALID_INPUT');
     const config = oauthConfig();
     const state = randomBytes(32).toString('hex');
-    const { error } = await createAdminClient().from('sepay_oauth_states').upsert({
-      owner_id: ownerId, return_to: body.data.return_to, state_hash: secretHash(state), expires_at: new Date(Date.now() + 600000).toISOString(),
-    }, { onConflict: 'owner_id' });
+    const { error } = await createAdminClient().startState(ownerId, body.data.return_to, secretHash(state));
     if (error) throw new Error('DATABASE_ERROR');
     const url = new URL('https://my.sepay.vn/oauth/authorize');
     url.search = new URLSearchParams({ response_type: 'code', client_id: config.clientId, redirect_uri: config.redirect,

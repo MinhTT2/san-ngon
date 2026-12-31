@@ -1,26 +1,27 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { after } from 'next/server';
+import { cache } from 'react';
+import { session, logout, db } from '@/lib/neon/session';
+import { dataClient, anonymousToken } from '@/lib/neon/data';
+import { files } from '@/lib/neon/files';
 
-/** Kiểu cookie mà @supabase/ssr trả về trong setAll. Khai báo tay vì hàm có
- *  hai overload (bản get/set cũ và bản getAll/setAll), TypeScript không tự suy được. */
-type CookieToSet = { name: string; value: string; options: CookieOptions };
+// The free branch sleeps when idle. Catch up after serving traffic, once per minute across instances.
+const schedule = cache(() => {
+  if (process.env.VERCEL_ENV !== 'production' || process.env.NEXT_PHASE === 'phase-production-build') return;
+  after(async () => {
+    try { await db().query('select sg_private.run_due()'); }
+    catch { console.error('[neon] maintenance failed'); }
+  });
+});
 
 export async function createClient() {
-  const cookieStore = await cookies();
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: (toSet: CookieToSet[]) => {
-          try {
-            toSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
-          } catch {
-            // Gọi từ Server Component — middleware lo việc refresh session.
-          }
-        },
-      },
-    }
-  );
+  const current = await session();
+  schedule();
+  const client = dataClient(async () => current.token || anonymousToken());
+  return Object.assign(client, {
+    auth: {
+      getUser: async () => ({data:{user:current.user},error:null}),
+      signOut: logout,
+    },
+    storage: files(current.user?.id),
+  });
 }

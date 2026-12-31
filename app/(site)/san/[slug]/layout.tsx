@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = `Đặt sân tại ${venue.name}, ${venue.address}, ${venue.district}. Xem lịch trống và chọn giờ chơi trên Sân Ngon.`;
   const url = siteUrl(`/san/${encodeURIComponent(slug)}`).href;
   const images = venue.images?.length ? [{
-    url: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/venue-photos/${venue.images[0].split('/').map(encodeURIComponent).join('/')}`,
+    url: siteUrl(`/api/neon/files?bucket=venue-photos&path=${venue.images[0].split('/').map(encodeURIComponent).join('/')}`).href,
     alt: venue.name,
   }] : [DEFAULT_SHARE_IMAGE];
   return {

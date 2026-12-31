@@ -1,25 +1,16 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { authHref, safeNext } from '@/lib/safe-next';
-
-/**
- * Sau khi đăng nhập, trả người dùng về đúng nơi họ đang đứng.
- * `next` mang theo đường dẫn và khung giờ đã chọn, để họ không phải chọn lại
- * — khung đó có thể bị người khác lấy trong lúc họ đăng nhập.
- */
-export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get('code');
-  const next = safeNext(searchParams.get('next'));
-
-  if (code) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
-    console.error('[auth] đổi code lấy phiên hỏng', error.message);
-  }
-  const returnURL = new URL(next, origin);
-  const recovery = returnURL.pathname === '/dat-lai-mat-khau';
-  const destination = recovery ? safeNext(returnURL.searchParams.get('next') ?? '/don-cua-toi') : next;
-  return NextResponse.redirect(`${origin}${authHref(recovery ? '/quen-mat-khau' : '/dang-nhap', destination)}&loi=1`);
+import { NextResponse, type NextRequest } from 'next/server';
+import { provider, session } from '@/lib/neon/session';
+import { saveCookies } from '@/lib/neon/cookies';
+import { safeNext, authHref } from '@/lib/safe-next';
+import { requestOrigin } from '@/lib/request-origin';
+export async function GET(req:NextRequest) {
+  const params=req.nextUrl.searchParams;
+  const next=safeNext(params.get('next'));
+  const verifier=params.get('neon_auth_session_verifier');
+  let ok=false;
+  if(verifier && verifier.length<4096 && req.cookies.getAll().some(c=>/^__Secure-neon-auth\.session_chall[ae]nge$/.test(c.name))){
+    const res=await provider('get-session?neon_auth_session_verifier='+encodeURIComponent(verifier),undefined,requestOrigin(req));
+    ok=res.ok && await saveCookies(res);
+  }else if(!verifier) ok=!!(await session()).user;
+  return NextResponse.redirect(requestOrigin(req)+(ok?next:authHref('/dang-nhap',next)+'&loi=1'));
 }

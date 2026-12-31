@@ -39,8 +39,7 @@ export async function POST(req: NextRequest) {
   let bank = process.env.NEXT_PUBLIC_SEPAY_BANK?.trim().toLowerCase();
   let account = process.env.NEXT_PUBLIC_SEPAY_ACCOUNT?.trim();
   if (connectionId !== null) {
-    const { data, error } = await supabase.from('sepay_connections').select('bank, account_number')
-      .eq('id', connectionId).eq('webhook_key_hash', secretHash(auth.slice(7))).maybeSingle();
+    const { data, error } = await supabase.receiver(connectionId, secretHash(auth.slice(7)));
     if (error) return NextResponse.json({ success: false, error: 'database_error' }, { status: 500 });
     if (!data) return NextResponse.json({ success: false, error: 'unauthorized' }, { status: 401 });
     bank = data.bank?.trim().toLowerCase(); account = data.account_number;

@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Copy, 
 import { CancelBookingButton } from '@/components/cancel-booking-button';
 import { BrandMark } from '@/components/brand-mark';
 import { QrImageActions } from '@/components/qr-image-actions';
-import { createClient, subscribeWithSession } from '@/lib/supabase/client';
+import { createClient, subscribeRefresh } from '@/lib/supabase/client';
 import { vietQrUrl } from '@/lib/sepay';
 import { countdown, dayLabel, hhmm, vnd } from '@/lib/format';
 import { BookingPolicySummary } from '@/components/booking-policy-summary';
@@ -42,15 +42,15 @@ export function PaymentPanel(p: {
   useEffect(() => {
     let active = true;
     let joined = false;
-    let revision = 0;
+    let pending = false;
     let request: AbortController | null = null;
     setStatus(p.status);
     setConnection(navigator.onLine ? 'connecting' : 'offline');
     async function reconcile() {
-      if (!active || request) return;
+      if (!active) return;
+      if (request) { pending = true; return; }
       if (!navigator.onLine) { setConnection('offline'); return; }
       const controller = new AbortController();
-      const before = revision;
       request = controller;
       setConnection('syncing');
       try {
@@ -58,12 +58,12 @@ export function PaymentPanel(p: {
         if (!active || controller.signal.aborted) return;
         if (error || !data) throw new Error('Cannot read booking status');
         // A newer realtime event wins over a read that started before it.
-        if (revision === before) setStatus(data.status);
+        if (!pending) setStatus(data.status);
         setLastChecked(new Date().toISOString());
         setConnection(navigator.onLine ? joined ? 'live' : 'disconnected' : 'offline');
       } catch {
-        if (active && !controller.signal.aborted && revision === before) setConnection(navigator.onLine ? 'error' : 'offline');
-      } finally { if (request === controller) request = null; }
+        if (active && !controller.signal.aborted && !pending) setConnection(navigator.onLine ? 'error' : 'offline');
+      } finally { if (request === controller) { request = null; if (pending) { pending = false; void reconcile(); } } }
     }
     checkRef.current = () => { void reconcile(); };
     const onOnline = () => { void reconcile(); };
@@ -72,18 +72,7 @@ export function PaymentPanel(p: {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisible);
-    const channel = supabase
-      .channel(`booking:${p.bookingId}`)
-      .on('postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'bookings', filter: `id=eq.${p.bookingId}` },
-        payload => {
-          if (!active) return;
-          revision++;
-          setStatus((payload.new as { status: BookingStatus }).status);
-          setLastChecked(new Date().toISOString());
-          setConnection(navigator.onLine ? 'live' : 'offline');
-        });
-    const unsubscribe = subscribeWithSession(supabase, channel, state => {
+    const unsubscribe = subscribeRefresh(state => {
       if (!active) return;
       joined = state === 'SUBSCRIBED';
       if (joined) void reconcile();

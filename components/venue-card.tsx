@@ -21,7 +21,7 @@ export function VenueCard({ venue: v, date, signedIn, saved, returnPath, sport, 
   if (duration) query.set('phut', duration);
   const href = `/san/${v.slug}?${query}`;
   const feedbackId = `favorite-feedback-${v.id}`;
-  const src = v.images?.[0] ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/venue-photos/${v.images[0]}` : undefined;
+  const src = v.images?.[0] ? `/api/neon/files?bucket=venue-photos&path=${v.images[0]}` : undefined;
   return <li data-depth="" className="pf-depth-card pf-venue-card pf-card group relative flex min-w-0 flex-col overflow-hidden rounded-[20px] border border-hairline bg-card">
     <Link href={href + '#lich-san'} className="pf-venue-cover relative block">
       <span className="sr-only">Xem lịch </span>

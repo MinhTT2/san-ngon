@@ -12,7 +12,11 @@ let sqlError = null, reason = 'NO_REF_CODE', authUser = { id: 'receiver-fixture'
 const db = {
   auth: { getUser: async () => ({ data: { user: authUser } }), admin: { getUserById: async () => ({ data: { user: null } }) } },
   rpc: async (name, args) => { calls.push({ name, args }); return { data: { ok: true, reason, owner_id: 'receiver-fixture' }, error: sqlError }; },
-  from() { const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: connectionFound ? { bank: 'MBBank', account_number: '1234567890' } : null, error: connectionError }) }; return chain; },
+  async receiver(id, hash) {
+    assert.equal(id, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    assert.equal(hash, 'fixture');
+    return { data: connectionFound ? { bank: 'MBBank', account_number: '1234567890' } : null, error: connectionError };
+  },
 };
 async function load(path) {
   const context = { exports: {}, console: { log() {}, error() {} }, process: { env: { SEPAY_WEBHOOK_API_KEY: 'fixture-key', NEXT_PUBLIC_SEPAY_BANK: 'MBBank', NEXT_PUBLIC_SEPAY_ACCOUNT: '1234567890' } },

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { createClient, subscribeWithSession } from '@/lib/supabase/client';
+import { createClient, subscribeRefresh } from '@/lib/supabase/client';
 import type { Slot, Selection } from '@/lib/types';
 
 /** Shared live availability and the concrete court selected for booking. */
@@ -60,10 +60,7 @@ export function useAvailability(venueId: string, dateKey: string, live = true) {
     window.addEventListener('focus', refresh);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', refresh);
-    const channel = supabase
-      .channel(`bookings:${venueId}:${instanceId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => load());
-    const unsubscribe = subscribeWithSession(supabase, channel);
+    const unsubscribe = subscribeRefresh(state => { if (state === 'SUBSCRIBED') refresh(); });
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', refresh);

@@ -75,8 +75,7 @@ export async function withSepayConnection<T>(ownerId: string, action: (ctx: {
   if (error) throw new Error(error.message.includes('CONNECTION_BUSY') ? 'CONNECTION_BUSY' : 'DATABASE_ERROR');
   const connection = data as Connection;
   async function save(values: Record<string, unknown>) {
-    const { error } = await db.from('sepay_connections').update(values).eq('owner_id', ownerId)
-      .eq('operation_token', operation).gt('operation_expires_at', new Date().toISOString()).select('id').single();
+    const { error } = await db.save(ownerId, operation, values);
     if (error) throw new Error('DATABASE_ERROR');
     Object.assign(connection, values);
   }
@@ -107,8 +106,8 @@ export async function withSepayConnection<T>(ownerId: string, action: (ctx: {
     }
     throw error;
   } finally {
-    await db.from('sepay_connections').update({ operation_token: null, operation_expires_at: null })
-      .eq('owner_id', ownerId).eq('operation_token', operation);
+    const released = await db.release(ownerId, operation);
+    if (released.error) console.error('[sepay] lease release failed');
   }
 }
 

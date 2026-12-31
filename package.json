@@ -24,6 +24,8 @@
     "env:pull": "vercel env pull .env.local --environment=development"
   },
   "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
+    "@supabase/postgrest-js": "2.116.0",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.45.0",
     "lucide-react": "^1.47.0",

@@ -59,7 +59,7 @@ export default async function Page() {
       if (!court.is_active) continue;
       const key = court.sport.startsWith('football') ? 'football' : court.sport;
       photos[key] ??= { name: venue.name, slug: venue.slug, district: venue.district,
-        image: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/venue-photos/${venue.images[0].split('/').map(encodeURIComponent).join('/')}` };
+        image: `/api/neon/files?bucket=venue-photos&path=${venue.images[0].split('/').map(encodeURIComponent).join('/')}` };
     }
   }
 

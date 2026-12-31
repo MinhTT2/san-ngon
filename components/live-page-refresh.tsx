@@ -4,14 +4,9 @@ import { useEffect, useId } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { createRefreshQueue } from '@/lib/refresh-queue';
 
-const TABLES = {
-  admin: ['profiles', 'venues', 'courts', 'bookings', 'tournaments', 'owner_subscriptions', 'subscription_invoices', 'feedback', 'vip_purchases', 'user_vip_memberships'],
-  vip: ['vip_purchases', 'user_vip_memberships'],
-  owner: ['venues', 'courts', 'bookings', 'court_closures', 'tournaments', 'owner_subscriptions'],
-};
 
 /** Refresh read views through their existing session/RLS, never payment checkout. */
-export function LivePageRefresh({ scope }: { scope: keyof typeof TABLES | 'discovery' }) {
+export function LivePageRefresh({ scope }: { scope: 'admin' | 'vip' | 'owner' | 'discovery' }) {
   const router = useRouter();
   const path = usePathname();
   const instance = useId();
@@ -38,12 +33,9 @@ export function LivePageRefresh({ scope }: { scope: keyof typeof TABLES | 'disco
     let disposed = false;
     let stop = () => {};
     // Discovery only refreshes its public RPC; don't load the private realtime SDK.
-    if (scope !== 'discovery') void import('@/lib/supabase/client').then(({ createClient, subscribeWithSession }) => {
+    if (scope !== 'discovery') void import('@/lib/supabase/client').then(({ subscribeRefresh }) => {
       if (disposed) return;
-      const db = createClient();
-      const channel = db.channel(`live-page:${scope}:${instance}`);
-      TABLES[scope].forEach(table => channel.on('postgres_changes', { event: '*', schema: 'public', table }, request));
-      stop = subscribeWithSession(db, channel, status => { if (status === 'SUBSCRIBED') request(); });
+        stop = subscribeRefresh(status => { if (status === 'SUBSCRIBED') request(); });
     }).catch(request);
     // Public availability hides other customers' rows; refresh the public RPC result.
     // Other read views also recover when realtime is unavailable. No hidden-tab requests.

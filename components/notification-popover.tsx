@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createClient, subscribeWithSession } from '@/lib/supabase/client';
+import { subscribeRefresh } from '@/lib/supabase/client';
 import { Bell, X } from 'lucide-react';
 import { NotificationReadButton } from './notification-read-button';
 
@@ -40,12 +40,10 @@ export function NotificationPopover({ notifications, unreadCount, loadError }: {
   }, []);
 
   useEffect(() => {
-    const db = createClient();
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => router.refresh(), 150); };
     const visible = () => { if (document.visibilityState === 'visible') refresh(); };
-    const channel = db.channel('inbox-updates').on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, refresh);
-    const stop = subscribeWithSession(db, channel, status => { if (status === 'SUBSCRIBED') refresh(); });
+    const stop = subscribeRefresh(status => { if (status === 'SUBSCRIBED') refresh(); });
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', visible);
     return () => { stop(); clearTimeout(refreshTimer); window.removeEventListener('online', refresh); document.removeEventListener('visibilitychange', visible); };

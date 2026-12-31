@@ -11,8 +11,7 @@ export async function GET(req: NextRequest) {
     const ownerId = await requireSepayOwner();
     const state = req.nextUrl.searchParams.get('state');
     if (!state || !/^[a-f0-9]{64}$/.test(state) || req.cookies.get(STATE_COOKIE)?.value !== state) throw new Error('INVALID_STATE');
-    const { data, error } = await createAdminClient().from('sepay_oauth_states').delete()
-      .eq('owner_id', ownerId).eq('state_hash', secretHash(state)).gt('expires_at', new Date().toISOString()).select('owner_id, return_to').maybeSingle();
+    const { data, error } = await createAdminClient().consumeState(ownerId, secretHash(state));
     if (error) throw new Error('DATABASE_ERROR');
     if (!data) throw new Error('INVALID_STATE');
     target.pathname = data.return_to === '/dang-ky-san' ? '/dang-ky-san' : '/chu-san/thanh-toan';

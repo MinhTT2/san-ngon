@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { publicClient } from '@/lib/neon/data';
 import { sendTelegram } from '@/lib/notify';
 
 export const runtime = 'nodejs';
@@ -37,11 +37,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, linked: false });
   }
 
-  const supabase = createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const supabase = publicClient();
   const { data, error } = await supabase.rpc('connect_telegram', {
     p_token: token,
     p_chat_id: chat,
