@@ -61,3 +61,33 @@ providerOK = false; response = await worker.POST(request(auth)); assert.deepEqua
 ackError = true; assert.equal((await worker.POST(request(auth))).status, 503); ackError = false;
 sqlError = true; response = await worker.POST(request(auth)); assert.equal(response.status, 503); assert(!(await response.text()).includes('private SQL'));
 console.log('OK: private worker authentication, bounded providers, email idempotency, invalid responses, stable payloads, failures and lost acknowledgement.');
+
+const callbacks = [], requests = [];
+const env = { VERCEL_ENV: 'preview', NOTIFICATION_WORKER_SECRET: auth };
+let due = false;
+const queue = await load('lib/neon/queue.ts', {
+  'next/server': { after: cb => callbacks.push(cb) },
+  './session': { db: () => async () => [{ due }] },
+}, {
+  process: { env },
+  fetch: async (url, options) => { requests.push({ url, options }); return new Response('{}'); },
+});
+queue.scheduleDelivery();
+assert.equal(callbacks.length, 0);
+env.VERCEL_ENV = 'production';
+env.NOTIFICATION_WORKER_SECRET = '';
+queue.scheduleDelivery();
+assert.equal(callbacks.length, 0);
+env.NOTIFICATION_WORKER_SECRET = auth;
+queue.scheduleDelivery();
+await callbacks.shift()();
+assert.equal(requests.length, 0);
+due = true;
+queue.scheduleDelivery();
+assert.equal(requests.length, 0, 'dispatch only after response');
+await callbacks.shift()();
+assert.equal(requests.length, 1);
+assert.equal(requests[0].url, 'https://san-ngon.vercel.app/api/sepay/notifications');
+assert.equal(requests[0].options.redirect, 'error');
+assert.equal(requests[0].options.headers.Authorization, 'Bearer ' + auth);
+console.log('OK: production-only dispatch, no empty queue requests, fixed worker destination.');

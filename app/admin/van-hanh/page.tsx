@@ -1,3 +1,4 @@
+import { deliveryEnabled } from '@/lib/neon/queue';
 import Link from 'next/link';
 import { OperationalHealth } from '@/components/operational-health';
 import { redirect } from 'next/navigation';
@@ -28,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <DashboardPageHeader eyebrow="Quản trị / Vận hành" title="Gửi thông báo" description="Theo dõi email và Telegram cho đơn mới, kết quả duyệt hồ sơ. Tiền và trạng thái đơn đã lưu độc lập với việc gửi tin." />
     <OperationalHealth />
     {result ? <>
-      {!result.worker_configured && <p role="status" className="mt-5 rounded-card border border-hairline bg-card p-4 text-sm leading-6 text-ink-secondary">Chưa bật lịch gửi nền. Thông báo được giữ trong hàng đợi; cần cấu hình worker trước khi có thể gửi.</p>}
+      {!result.worker_configured && <p role="status" className="mt-5 rounded-card border border-hairline bg-card p-4 text-sm leading-6 text-ink-secondary">{deliveryEnabled() ? 'Thông báo được xử lý sau khi có yêu cầu tới website. Nếu chưa có lượt truy cập mới, các lần thử lại có thể chậm.' : 'Chưa bật lịch gửi nền. Thông báo được giữ trong hàng đợi; cần cấu hình worker trước khi có thể gửi.'}</p>}
       <dl className="my-6 grid grid-cols-2 gap-3"><div className="rounded-card border border-hairline bg-card p-5"><dt className="text-sm text-ink-secondary">Chờ hoặc đang gửi</dt><dd className="mt-2 font-display text-3xl font-bold text-pitch">{result.pending}</dd></div><div className="rounded-card border border-hairline bg-card p-5"><dt className="text-sm text-ink-secondary">Cần kiểm tra lỗi</dt><dd className="mt-2 font-display text-3xl font-bold text-danger">{result.failed}</dd></div></dl>
       <p className="mb-5 text-sm leading-6 text-ink-secondary">Hệ thống tự thử lại lỗi tạm thời tối đa 6 lần. Telegram có thể nhận trùng nếu nhà cung cấp đã gửi nhưng phản hồi bị mất. Kiểm tra kênh gửi trước khi yêu cầu gửi lại.</p>
       <ul className="divide-y divide-hairline rounded-card border border-hairline bg-card">{result.rows.map(row => <li key={row.id} className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:flex-wrap">

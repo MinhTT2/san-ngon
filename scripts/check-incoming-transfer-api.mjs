@@ -22,6 +22,7 @@ async function load(path) {
   const context = { exports: {}, console: { log() {}, error() {} }, process: { env: { SEPAY_WEBHOOK_API_KEY: 'fixture-key', NEXT_PUBLIC_SEPAY_BANK: 'MBBank', NEXT_PUBLIC_SEPAY_ACCOUNT: '1234567890' } },
     require(name) {
       if (name === 'next/server') return { NextRequest, NextResponse };
+      if (name === '@/lib/neon/queue') return { scheduleDelivery() {} };
       if (name === '@/lib/supabase/admin') return { createAdminClient: () => db };
       if (name === '@/lib/supabase/server') return { createClient: async () => db };
       if (name === '@/lib/sepay') return { extractBookingCodes, extractSubscriptionCodes, extractTournamentCodes };

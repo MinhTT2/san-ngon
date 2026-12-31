@@ -54,6 +54,7 @@ const webhook = {
   exports: {}, process: { env: {} },
   require(name) {
     if (name === 'next/server') return { NextRequest, NextResponse };
+    if (name === '@/lib/neon/queue') return { scheduleDelivery() {} };
     if (name === '@/lib/supabase/admin') return { createAdminClient: () => { privilegedCalls++; throw new Error('Unexpected privileged client'); } };
     if (name.startsWith('@/lib/')) return {};
     return require(name);

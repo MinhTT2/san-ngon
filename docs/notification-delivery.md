@@ -1,5 +1,11 @@
 # Gửi thông báo bền vững
 
+**Neon production:** Sau phản hồi của webhook SePay hoặc yêu cầu dùng client máy chủ,
+ứng dụng kiểm tra tác vụ đến hạn và gọi worker bằng NOTIFICATION_WORKER_SECRET
+trên đúng https://san-ngon.vercel.app. Không có lịch độc lập khi web ngủ. Mỗi lượt
+xử lý tối đa ba tác vụ; lần thử tiếp theo cần có truy cập. Thủ tục Supabase Vault
+và pg_net bên dưới chỉ áp dụng cho hệ thống cũ. Không gọi worker thật để thử.
+
 SQL tạo nhiệm vụ email/Telegram trong cùng transaction với thông báo đơn đã nhận
 cọc, kể cả xác nhận tay; kết quả duyệt hồ sơ được đưa vào hàng đợi cùng bản ghi
 `owner_application_reviews`. Không backfill đơn/hồ sơ lịch sử. Không gửi email

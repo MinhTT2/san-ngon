@@ -1,3 +1,4 @@
+import { scheduleDelivery } from '@/lib/neon/queue';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -93,7 +94,8 @@ export async function POST(req: NextRequest) {
   const result = data as ConfirmPaymentResult;
   console.log('[sepay]', refCode, amount, result.reason);
 
-  // Delivery tasks are committed by SQL with the payment; the scheduler sends them.
+  // Wake the worker after responding; delivery failures cannot change the payment result.
+  scheduleDelivery();
   return NextResponse.json({ success: true, ok: true, reason: result.reason });
 }
 
